@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
   <title>SKYLINE</title>
   <script src="https://js.paystack.co/v1/inline.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { background-color: #0d0f12; color: #ffffff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; touch-action: manipulation; }
-    
+
     #splashScreen { position: fixed; inset: 0; background: #000; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; user-select: none; }
     .splash-logo { font-size: 3rem; font-weight: 900; color: #38bdf8; font-style: italic; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; }
     .plane-icon { font-size: 4rem; animation: floatPlane 1.5s infinite ease-in-out alternate; }
     @keyframes floatPlane { 0% { transform: translateY(0); } 100% { transform: translateY(-15px); } }
     .loader-bar { width: 200px; height: 6px; background: #222; border-radius: 10px; overflow: hidden; margin-top: 25px; }
     .loader-fill { width: 0%; height: 100%; background: #38bdf8; transition: width 0.1s linear; }
-    
+
     input[type="text"], input[type="number"], input[type="password"], input[type="tel"], input[type="email"], select { font-size: 16px !important; }
 
     #loginModal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9990; display: none; align-items: center; justify-content: center; padding: 20px; }
@@ -27,19 +28,19 @@
     .auth-pane.active { display: block; }
     .login-input { width: 100%; padding: 12px; background: #0b0d11; border: 1px solid #27272a; color: #fff; border-radius: 8px; margin: 6px 0; outline: none; text-align: center; }
     .btn-enter-game { width: 100%; padding: 12px; background: #22c55e; border: none; color: #fff; font-weight: 900; border-radius: 8px; font-size: 1.1rem; cursor: pointer; margin-top: 10px; }
-    
+
     .app-container { width: 100%; max-width: 480px; padding: 10px; display: none; flex-direction: column; }
-    
+
     header { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #14181f; padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; }
     .header-left { display: flex; align-items: center; gap: 8px; }
     .brand { font-size: 1.1rem; font-weight: 900; color: #38bdf8; font-style: italic; text-transform: uppercase; letter-spacing: 0.5px; user-select: none; white-space: nowrap; }
     .utility-icon-btn { background: #1c222d; border: 1px solid #27272a; color: #38bdf8; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; cursor: pointer; }
-    
+
     .user-info { display: flex; align-items: center; gap: 6px; }
     .player-tag { font-size: 0.75rem; font-weight: 700; color: #94a3b8; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .top-deposit-btn { background: #22c55e; color: #fff; font-size: 0.7rem; font-weight: 900; padding: 4px 8px; border-radius: 10px; cursor: pointer; text-transform: uppercase; border: none; white-space: nowrap; }
     .balance-tag { font-size: 0.85rem; font-weight: 800; color: #ffffff; background: #1c222d; padding: 5px 10px; border-radius: 16px; cursor: pointer; white-space: nowrap; }
-    
+
     .history-bar { width: 100%; display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; }
     .badge { background: #14181f; padding: 3px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; color: #93c5fd; white-space: nowrap; }
     .badge.purple { color: #c084fc; }
@@ -57,7 +58,7 @@
     .bet-card { background: #14181f; border-radius: 14px; padding: 10px; border: 1px solid #1f2633; }
     .bet-controls { display: flex; gap: 10px; align-items: center; }
     .left-inputs { flex: 1.1; display: flex; flex-direction: column; gap: 6px; }
-    
+
     .amount-stepper { display: flex; align-items: center; background: #0b0d11; border-radius: 8px; padding: 2px 4px; border: 1px solid #27272a; }
     .step-btn { background: #1f2633; border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; font-weight: bold; cursor: pointer; }
     .amount-input { width: 100%; background: transparent; border: none; color: #fff; text-align: center; font-weight: 800; outline: none; }
@@ -104,7 +105,7 @@
   <div id="loginModal">
     <div class="login-card">
       <h2 style="color:#38bdf8; font-weight:900; margin-bottom:12px; font-style:italic;">SKYLINE</h2>
-      
+
       <div class="auth-tabs">
         <button class="auth-tab-btn active" id="tabLoginBtn" onclick="switchAuthTab('login')">LOGIN</button>
         <button class="auth-tab-btn" id="tabRegisterBtn" onclick="switchAuthTab('register')">CREATE ACCOUNT</button>
@@ -250,7 +251,7 @@
       <div class="wallet-pane active" id="paneDeposit">
         <h3 style="color:#22c55e; font-weight:900; margin-bottom:4px;">💳 ADD FUNDS</h3>
         <p style="font-size:0.75rem; color:#8e8e93; margin-bottom:12px;">Fund your account securely via Paystack</p>
-        
+
         <label class="form-label">Deposit Method Option</label>
         <select id="depositSourceType" class="wallet-select" onchange="toggleDepositSourceFields()">
           <option value="saved_deposit_bank">Use my Usual Deposit Bank</option>
@@ -281,7 +282,7 @@
 
         <label class="form-label">Amount to Add (NGN)</label>
         <input type="number" id="depositAmountInput" class="login-input" placeholder="Amount" value="50000" />
-        
+
         <button class="btn-enter-game" style="background:#22c55e;" onclick="initiateRealDepositVerification()">PROCEED & PAY VIA PAYSTACK</button>
       </div>
 
@@ -336,7 +337,7 @@
     <div class="modal-card">
       <h3 style="color:#38bdf8; font-weight:900; margin-bottom:6px;">🛡️ PROVABLY FAIR</h3>
       <p style="font-size:0.75rem; color:#8e8e93; margin-bottom:12px; text-align:left;">Skyline uses cryptographic algorithms to ensure 100% random and tamper-proof flight crash points.</p>
-      
+
       <label class="form-label">Server Seed Hash (SHA-256)</label>
       <input type="text" class="login-input" value="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" readonly style="font-size:0.70rem; color:#38bdf8;" />
 
@@ -348,6 +349,9 @@
   </div>
 
   <script>
+    const socket = typeof io === 'function' ? io() : null;
+    const isBackendConnected = Boolean(socket);
+
     let canvas, ctx;
     let animationFrameId;
     let currentLivePlayerCount = 4150;
@@ -356,27 +360,29 @@
     let remainingWaitSeconds = 7.0;
     let flightInterval = null;
 
+    let currentUsername = 'Player1';
     let balance = 2900.00;
     let soundEnabled = true;
     let currentUserKey = null;
     let userDepositProfile = { bankName: "Opay", accountNumber: "0123456789" };
 
-    let gameState = 'IDLE'; 
+    let gameState = 'IDLE';
     let currentMultiplier = 1.00;
     let crashMultiplier = 1.00;
     let planeProgress = 0.0;
-    
+
     let bet1Active = false;
     let bet1Amount = 50;
     let bet1CashedOut = false;
+    let bet1PendingCashOut = false;
     let nextRoundBet1 = false;
 
     let bet2Active = false;
     let bet2Amount = 50;
     let bet2CashedOut = false;
+    let bet2PendingCashOut = false;
     let nextRoundBet2 = false;
 
-    // Splash Screen Loading Sequence
     window.addEventListener('DOMContentLoaded', () => {
       let fill = document.getElementById('splashFill');
       let w = 0;
@@ -398,7 +404,7 @@
     function startBettingPhaseTraffic() {
       if (playerTickerInterval) clearInterval(playerTickerInterval);
       if (waitingCountdownTimer) clearInterval(waitingCountdownTimer);
-      
+
       currentLivePlayerCount = Math.floor(Math.random() * 3500) + 3500;
       updatePlayerCountDisplay();
 
@@ -410,25 +416,24 @@
           clearInterval(waitingCountdownTimer);
           return;
         }
-
-        remainingWaitSeconds -= 0.1;
-        if (remainingWaitSeconds <= 0) {
-          remainingWaitSeconds = 0.0;
-          if (statusEl) statusEl.innerText = `STARTING FLIGHT...`;
+        remainingWaitSeconds = Math.max(0, remainingWaitSeconds - 0.1);
+        if (statusEl) {
+          statusEl.innerText = remainingWaitSeconds <= 0
+            ? 'STARTING FLIGHT...'
+            : `NEXT ROUND IN ${remainingWaitSeconds.toFixed(1)}s`;
+        }
+        if (!isBackendConnected && remainingWaitSeconds <= 0) {
+          clearInterval(waitingCountdownTimer);
           setTimeout(() => {
             if (gameState === 'IDLE') triggerNewRoundStart();
           }, 300);
-        } else {
-          if (statusEl) {
-            statusEl.innerText = `NEXT ROUND IN ${remainingWaitSeconds.toFixed(1)}s`;
-          }
         }
       }, 100);
 
       playerTickerInterval = setInterval(() => {
         if (gameState !== 'IDLE') return;
-        currentLivePlayerCount += Math.floor(Math.random() * 2) + 1; 
-        if (currentLivePlayerCount > 9800) currentLivePlayerCount = 3500; 
+        currentLivePlayerCount += Math.floor(Math.random() * 2) + 1;
+        if (currentLivePlayerCount > 9800) currentLivePlayerCount = 3500;
         updatePlayerCountDisplay();
       }, 500);
     }
@@ -436,7 +441,7 @@
     function startFlightPhaseTraffic() {
       if (playerTickerInterval) clearInterval(playerTickerInterval);
       if (waitingCountdownTimer) clearInterval(waitingCountdownTimer);
-      
+
       playerTickerInterval = setInterval(() => {
         if (gameState !== 'RUNNING') return;
         let basePool = 5500;
@@ -450,9 +455,7 @@
 
     function updatePlayerCountDisplay() {
       const countEl = document.getElementById('activePlayerCount');
-      if (countEl) {
-        countEl.innerText = currentLivePlayerCount.toLocaleString();
-      }
+      if (countEl) countEl.innerText = currentLivePlayerCount.toLocaleString();
     }
 
     let activeSimPlayers = [
@@ -489,16 +492,14 @@
         }
       });
       const badgeEl = document.querySelector('.bets-count-badge');
-      if (badgeEl) {
-        badgeEl.innerText = `${activeSimPlayers.length}/${activeSimPlayers.length} Active`;
-      }
+      if (badgeEl) badgeEl.innerText = `${activeSimPlayers.length}/${activeSimPlayers.length} Active`;
       renderBetsList();
     }
 
     function renderBetsList() {
       const list = document.getElementById('betsList');
       if (!list) return;
-      list.innerHTML = ``;
+      list.innerHTML = '';
       let totalWin = 0;
 
       activeSimPlayers.forEach(p => {
@@ -513,31 +514,14 @@
         `;
         list.appendChild(row);
       });
-      
+
       const totalWinEl = document.getElementById('totalWinAmount');
-      if (totalWinEl) {
-        totalWinEl.innerText = totalWin.toLocaleString('en-US', {minimumFractionDigits: 2});
-      }
+      if (totalWinEl) totalWinEl.innerText = totalWin.toLocaleString('en-US', {minimumFractionDigits: 2});
     }
 
-    function triggerNewRoundStart() {
+    function onServerRoundStarted(crashPt) {
       gameState = 'RUNNING';
-      
-      let r = Math.random();
-      if (r < 0.05) {
-        crashMultiplier = 1.00;
-      } else if (r < 0.40) {
-        crashMultiplier = parseFloat((1.01 + Math.random() * 1.99).toFixed(2));
-      } else if (r < 0.75) {
-        crashMultiplier = parseFloat((3.0 + Math.random() * 17.0).toFixed(2));
-      } else if (r < 0.92) {
-        crashMultiplier = parseFloat((20.0 + Math.random() * 180.0).toFixed(2));
-      } else if (r < 0.98) {
-        crashMultiplier = parseFloat((200.0 + Math.random() * 800.0).toFixed(2));
-      } else {
-        crashMultiplier = parseFloat((1000.0 + Math.random() * 2000.0).toFixed(2));
-      }
-
+      crashMultiplier = Number(crashPt || 1.00);
       currentMultiplier = 1.00;
       planeProgress = 0.0;
       if (waitingCountdownTimer) clearInterval(waitingCountdownTimer);
@@ -546,65 +530,68 @@
       startFlightPhaseTraffic();
       startFlightAmbience();
 
-      document.getElementById('statusText').innerText = ''; 
+      document.getElementById('statusText').innerText = '';
       document.getElementById('multiplierText').style.color = '#ffffff';
-      
+
       if (nextRoundBet1) {
-        bet1Active = true;
-        bet1CashedOut = false;
-        nextRoundBet1 = false;
+        bet1Active = true; bet1CashedOut = false; bet1PendingCashOut = false; nextRoundBet1 = false;
         setBtnCashoutMode(1);
       } else {
-        bet1Active = false;
-        bet1CashedOut = false;
-        resetButtonUI(1);
+        bet1Active = false; bet1CashedOut = false; bet1PendingCashOut = false; resetButtonUI(1);
       }
 
       if (nextRoundBet2) {
-        bet2Active = true;
-        bet2CashedOut = false;
-        nextRoundBet2 = false;
+        bet2Active = true; bet2CashedOut = false; bet2PendingCashOut = false; nextRoundBet2 = false;
         setBtnCashoutMode(2);
       } else {
-        bet2Active = false;
-        bet2CashedOut = false;
-        resetButtonUI(2);
+        bet2Active = false; bet2CashedOut = false; bet2PendingCashOut = false; resetButtonUI(2);
       }
+    }
+
+    function onServerMultiplierTick(mult) {
+      if (gameState !== 'RUNNING') return;
+      currentMultiplier = Number(mult || 1.00);
+      planeProgress = Math.min(1.0, Math.log10(currentMultiplier + 1) / Math.log10(2001));
+      document.getElementById('multiplierText').innerText = currentMultiplier.toFixed(2) + 'x';
+
+      checkAutoCashOut(1);
+      checkAutoCashOut(2);
+      updateSimulatedPlayersProgress();
+
+      if (bet1Active && !bet1CashedOut) {
+        document.getElementById('subBtn1').innerText = `${(bet1Amount * currentMultiplier).toFixed(2)} NGN`;
+      }
+      if (bet2Active && !bet2CashedOut) {
+        document.getElementById('subBtn2').innerText = `${(bet2Amount * currentMultiplier).toFixed(2)} NGN`;
+      }
+    }
+
+    function triggerNewRoundStart() {
+      let r = Math.random();
+      let crashPt;
+      if (r < 0.05) crashPt = 1.00;
+      else if (r < 0.40) crashPt = parseFloat((1.01 + Math.random() * 1.99).toFixed(2));
+      else if (r < 0.75) crashPt = parseFloat((3.0 + Math.random() * 17.0).toFixed(2));
+      else if (r < 0.92) crashPt = parseFloat((20.0 + Math.random() * 180.0).toFixed(2));
+      else if (r < 0.98) crashPt = parseFloat((200.0 + Math.random() * 800.0).toFixed(2));
+      else crashPt = parseFloat((1000.0 + Math.random() * 2000.0).toFixed(2));
+
+      onServerRoundStarted(crashPt);
 
       if (flightInterval) clearInterval(flightInterval);
       let startTime = Date.now();
 
       flightInterval = setInterval(() => {
         if (gameState !== 'RUNNING') return;
-        
         let elapsed = (Date.now() - startTime) / 1000;
-        
-        // Plane motion tracks smoothly with current multiplier growth
-        planeProgress = Math.min(1.0, Math.log10(currentMultiplier + 1) / Math.log10(2001));
-
-        // ORIGINAL NORMAL AVIATOR SPEED CURVE (Restored):
-        let calcVal = Math.pow(1.063, elapsed * 2.35);
-        currentMultiplier = parseFloat(calcVal.toFixed(2));
-
-        if (currentMultiplier >= crashMultiplier) {
-          currentMultiplier = crashMultiplier;
+        let calcVal = parseFloat(Math.pow(1.063, elapsed * 2.35).toFixed(2));
+        if (calcVal >= crashMultiplier) {
           clearInterval(flightInterval);
+          onServerMultiplierTick(crashMultiplier);
           triggerFlyAway();
           return;
         }
-
-        document.getElementById('multiplierText').innerText = currentMultiplier.toFixed(2) + 'x';
-        
-        checkAutoCashOut(1);
-        checkAutoCashOut(2);
-        updateSimulatedPlayersProgress();
-
-        if (bet1Active && !bet1CashedOut) {
-          document.getElementById('subBtn1').innerText = `${(bet1Amount * currentMultiplier).toFixed(2)} NGN`;
-        }
-        if (bet2Active && !bet2CashedOut) {
-          document.getElementById('subBtn2').innerText = `${(bet2Amount * currentMultiplier).toFixed(2)} NGN`;
-        }
+        onServerMultiplierTick(calcVal);
       }, 50);
     }
 
@@ -615,16 +602,14 @@
 
       document.getElementById('multiplierText').style.color = '#ffffff';
       document.getElementById('multiplierText').innerText = '1.00x';
-      
+
       if (nextRoundBet1) {
         const btn = document.getElementById('mainBtn1');
         btn.className = 'btn-action-giant btn-waiting-mode';
         btn.querySelector('span').innerText = 'Cancel';
         document.getElementById('subBtn1').innerText = 'Waiting for next round';
       } else {
-        bet1Active = false;
-        bet1CashedOut = false;
-        resetButtonUI(1);
+        bet1Active = false; bet1CashedOut = false; bet1PendingCashOut = false; resetButtonUI(1);
       }
 
       if (nextRoundBet2) {
@@ -633,9 +618,7 @@
         btn.querySelector('span').innerText = 'Cancel';
         document.getElementById('subBtn2').innerText = 'Waiting for next round';
       } else {
-        bet2Active = false;
-        bet2CashedOut = false;
-        resetButtonUI(2);
+        bet2Active = false; bet2CashedOut = false; bet2PendingCashOut = false; resetButtonUI(2);
       }
 
       resetSimulatedPlayers();
@@ -646,12 +629,8 @@
     let ambienceInterval = null;
 
     function initAudioContext() {
-      if (!audioCtx && AudioContextClass) {
-        audioCtx = new AudioContextClass();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
+      if (!audioCtx && AudioContextClass) audioCtx = new AudioContextClass();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     }
 
     function startFlightAmbience() {
@@ -675,8 +654,7 @@
           gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
-          osc.start();
-          osc.stop(audioCtx.currentTime + 0.5);
+          osc.start(); osc.stop(audioCtx.currentTime + 0.5);
           noteIdx++;
         } catch (e) {}
       }, 500);
@@ -699,7 +677,7 @@
       const gain = audioCtx.createGain();
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-      
+
       if (type === 'win') {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
@@ -711,7 +689,7 @@
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(180, audioCtx.currentTime);
         osc.frequency.linearRampToValueAtTime(40, audioCtx.currentTime + 0.5);
-        gain.gain.setValueAtTime(0.4, audioCtx.currentTime); 
+        gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
         osc.start(); osc.stop(audioCtx.currentTime + 0.5);
       }
@@ -725,107 +703,93 @@
     }
 
     function switchAuthTab(mode) {
-      const tabLog = document.getElementById('tabLoginBtn');
-      const tabReg = document.getElementById('tabRegisterBtn');
-      const paneLog = document.getElementById('paneLogin');
-      const paneReg = document.getElementById('paneRegister');
-
-      if (mode === 'login') {
-        tabLog.classList.add('active');
-        tabReg.classList.remove('active');
-        paneLog.classList.add('active');
-        paneReg.classList.remove('active');
-      } else {
-        tabReg.classList.add('active');
-        tabLog.classList.remove('active');
-        paneReg.classList.add('active');
-        paneLog.classList.remove('active');
-      }
+      document.getElementById('tabLoginBtn').classList.toggle('active', mode === 'login');
+      document.getElementById('tabRegisterBtn').classList.toggle('active', mode === 'register');
+      document.getElementById('paneLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('paneRegister').classList.toggle('active', mode === 'register');
     }
 
-    function enterGameAsPlayer(mode) {
+    async function enterGameAsPlayer(mode) {
       let username = "";
+      let payload = {};
+
       if (mode === 'login') {
         username = document.getElementById('usernameInput').value.trim();
         const passVal = document.getElementById('passwordInput').value.trim();
         if (!username || !passVal) { alert("Please enter both Username and Password."); return; }
-
-        if (username.toLowerCase() !== 'owner') {
-          let matchedKey = null;
-          let targetLowerKey = 'skyline_user_' + username.toLowerCase();
-
-          for (let i = 0; i < localStorage.length; i++) {
-            let key = localStorage.key(i);
-            if (key && key.toLowerCase() === targetLowerKey) {
-              matchedKey = key;
-              break;
-            }
-          }
-
-          if (!matchedKey) {
-            alert("Account not found! Please check your spelling or click 'CREATE ACCOUNT' to register.");
-            return;
-          }
-
-          let storedAccountStr = localStorage.getItem(matchedKey);
-          let accountObj;
-          try {
-            accountObj = JSON.parse(storedAccountStr);
-          } catch (e) {
-            alert("Account data error. Please re-register.");
-            return;
-          }
-
-          if (accountObj.pass !== passVal) {
-            alert("Incorrect password! Please check your password and try again.");
-            return;
-          }
-
-          if (accountObj.balance !== undefined) {
-            balance = accountObj.balance;
-          }
-          currentUserKey = matchedKey;
-        }
+        payload = { username, password: passVal };
       } else {
         username = document.getElementById('regUsernameInput').value.trim();
         const phone = document.getElementById('regPhoneInput').value.trim();
         const email = document.getElementById('regEmailInput').value.trim();
         const pass = document.getElementById('regPasswordInput').value.trim();
-        
-        if (!username || !phone || !pass) { 
-          alert("Please fill in Username, Phone Number, and Password."); 
-          return; 
-        }
+        if (!username || !phone || !pass) { alert("Please fill in Username, Phone Number, and Password."); return; }
+        payload = { username, phone, email, password: pass };
+      }
 
-        const accountData = { username, phone, email, pass, balance: 2900.00 };
+      if (isBackendConnected) {
+        try {
+          const res = await fetch(mode === 'register' ? '/api/register' : '/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            alert(data.message || 'Authentication failed.');
+            return;
+          }
+          currentUsername = username;
+          balance = Number(data.balance ?? balance);
+          completeLoginUI(username);
+          return;
+        } catch (e) {
+          // Fall through to local preview fallback if opened off a static host
+        }
+      }
+
+      // Offline / GitHub Pages preview fallback
+      if (mode === 'login') {
+        if (username.toLowerCase() !== 'owner') {
+          let matchedKey = null;
+          let targetLowerKey = 'skyline_user_' + username.toLowerCase();
+          for (let i = 0; i < localStorage.length; i++) {
+            let key = localStorage.key(i);
+            if (key && key.toLowerCase() === targetLowerKey) { matchedKey = key; break; }
+          }
+          if (!matchedKey) { alert("Account not found! Please register or run with your Node server."); return; }
+          let accountObj = JSON.parse(localStorage.getItem(matchedKey) || '{}');
+          if (accountObj.pass !== payload.password) { alert("Incorrect password!"); return; }
+          if (accountObj.balance !== undefined) balance = accountObj.balance;
+          currentUserKey = matchedKey;
+        } else {
+          balance = 5000000.00;
+        }
+      } else {
+        const accountData = { username, phone: payload.phone, email: payload.email, pass: payload.password, balance: 2900.00 };
         currentUserKey = 'skyline_user_' + username.toLowerCase();
         localStorage.setItem(currentUserKey, JSON.stringify(accountData));
-        
-        alert("Account created successfully! You can now log in with your credentials.");
+        alert("Account created successfully! You can now log in.");
         switchAuthTab('login');
         document.getElementById('usernameInput').value = username;
         return;
       }
 
-      if (username.toLowerCase() === 'owner') {
-        balance = 5000000.00; 
-      }
+      currentUsername = username;
+      completeLoginUI(username);
+    }
 
+    function completeLoginUI(username) {
       gameState = 'IDLE';
-      bet1Active = false;
-      bet1CashedOut = false;
-      nextRoundBet1 = false;
-      bet2Active = false;
-      bet2CashedOut = false;
-      nextRoundBet2 = false;
+      bet1Active = false; bet1CashedOut = false; bet1PendingCashOut = false; nextRoundBet1 = false;
+      bet2Active = false; bet2CashedOut = false; bet2PendingCashOut = false; nextRoundBet2 = false;
 
       document.getElementById('displayUsername').innerText = username;
       document.getElementById('loginModal').style.display = 'none';
       document.getElementById('appContainer').style.display = 'flex';
-      
+
       resetButtonUI(1);
       resetButtonUI(2);
-
       initCanvasLoop();
       resetSimulatedPlayers();
       updateBalanceDisplay();
@@ -875,9 +839,7 @@
       if (!ctx || !canvas) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawBackgroundRays(gameState === 'FLYING_AWAY');
-      if (gameState === 'RUNNING' || gameState === 'FLYING_AWAY') {
-        drawPlaneGraphic();
-      }
+      if (gameState === 'RUNNING' || gameState === 'FLYING_AWAY') drawPlaneGraphic();
       animationFrameId = requestAnimationFrame(renderGameLoop);
     }
 
@@ -896,7 +858,6 @@
       if (!ctx || !canvas) return;
       const width = canvas.width;
       const height = canvas.height;
-      
       let x = width * 0.12 + (width * 0.78 * planeProgress);
       let y = height * 0.88 - (height * 0.72 * planeProgress);
 
@@ -941,8 +902,7 @@
     function addPreset(id, val) {
       const input = document.getElementById(`betAmt${id}`);
       if (!input) return;
-      let currentVal = parseFloat(input.value) || 50;
-      let newVal = currentVal + val;
+      let newVal = (parseFloat(input.value) || 50) + val;
       input.value = newVal;
       let isQueued = (id === 1) ? nextRoundBet1 : nextRoundBet2;
       let isActive = (id === 1) ? bet1Active : bet2Active;
@@ -960,84 +920,69 @@
 
       let isBetActive = (id === 1) ? bet1Active : bet2Active;
       let isCashedOut = (id === 1) ? bet1CashedOut : bet2CashedOut;
-
       if (gameState === 'RUNNING' && isBetActive && !isCashedOut && currentMultiplier >= targetX) {
         triggerCashOut(id);
       }
     }
 
-    function openWalletModal() { 
-      document.getElementById('walletModal').style.display = 'flex'; 
+    function openWalletModal() {
+      document.getElementById('walletModal').style.display = 'flex';
       switchWalletTab('deposit');
       updateWalletUIStates();
     }
-    
-    function closeWalletModal() { 
-      document.getElementById('walletModal').style.display = 'none'; 
-    }
-
+    function closeWalletModal() { document.getElementById('walletModal').style.display = 'none'; }
     function openFairModal() { document.getElementById('fairModal').style.display = 'flex'; }
     function closeFairModal() { document.getElementById('fairModal').style.display = 'none'; }
 
     function switchWalletTab(tabName) {
-      const tabDep = document.getElementById('tabDepositBtn');
-      const tabWith = document.getElementById('tabWithdrawBtn');
-      const paneDep = document.getElementById('paneDeposit');
-      const paneWith = document.getElementById('paneWithdraw');
-
-      if (tabName === 'deposit') {
-        tabDep.classList.add('active');
-        tabWith.classList.remove('active');
-        paneDep.classList.add('active');
-        paneWith.classList.remove('active');
-      } else if (tabName === 'withdraw') {
-        tabWith.classList.add('active');
-        tabDep.classList.remove('active');
-        paneDep.classList.remove('active');
-        paneWith.classList.add('active');
-        updateWalletUIStates();
-      }
+      document.getElementById('tabDepositBtn').classList.toggle('active', tabName === 'deposit');
+      document.getElementById('tabWithdrawBtn').classList.toggle('active', tabName === 'withdraw');
+      document.getElementById('paneDeposit').classList.toggle('active', tabName === 'deposit');
+      document.getElementById('paneWithdraw').classList.toggle('active', tabName === 'withdraw');
+      if (tabName === 'withdraw') updateWalletUIStates();
     }
 
     function toggleDepositSourceFields() {
-      const sourceType = document.getElementById('depositSourceType').value;
-      const diffFields = document.getElementById('differentDepositFields');
-      const defaultBox = document.getElementById('defaultDepositBankBox');
-      if (sourceType === 'different_deposit_bank') {
-        diffFields.style.display = 'block';
-        defaultBox.style.display = 'none';
-      } else {
-        diffFields.style.display = 'none';
-        defaultBox.style.display = 'block';
-      }
+      const isDiff = document.getElementById('depositSourceType').value === 'different_deposit_bank';
+      document.getElementById('differentDepositFields').style.display = isDiff ? 'block' : 'none';
+      document.getElementById('defaultDepositBankBox').style.display = isDiff ? 'none' : 'block';
     }
 
     function updateWalletUIStates() {
-      const usualBoxText = document.getElementById('summaryUsualDepositBank');
-      if (userDepositProfile.accountNumber) {
-        usualBoxText.innerText = `${userDepositProfile.bankName} - ${userDepositProfile.accountNumber}`;
-      }
+      const text = `${userDepositProfile.bankName} - ${userDepositProfile.accountNumber}`;
+      document.getElementById('summaryUsualDepositBank').innerText = text;
       const infoBox = document.getElementById('summaryDepositBankInfo');
-      if (userDepositProfile.accountNumber) {
-        infoBox.innerText = `${userDepositProfile.bankName} - ${userDepositProfile.accountNumber}`;
-        infoBox.style.color = '#22c55e';
-      } else {
-        infoBox.innerText = "No deposit account registered yet. Select another bank.";
-        infoBox.style.color = '#f87171';
-      }
+      infoBox.innerText = text;
+      infoBox.style.color = '#22c55e';
     }
 
     function initiateRealDepositVerification() {
       const addAmt = parseFloat(document.getElementById('depositAmountInput').value) || 0;
-      const playerUsername = document.getElementById('displayUsername').innerText || "player@skyline.game";
       if (addAmt <= 0) { alert("Please enter a valid deposit amount."); return; }
 
-      let handler = PaystackPop.setup({
-        key: 'pk_live_YOUR_ACTUAL_LIVE_KEY_HERE',
-        email: playerUsername + '@gmail.com',
+      const handler = PaystackPop.setup({
+        key: 'pk_test_d3678d70ea2ef0738517edd3ed13e844860ff3c8',
+        email: `${currentUsername}@gmail.com`,
         amount: addAmt * 100,
         currency: 'NGN',
-        callback: function(response) {
+        callback: async function(response) {
+          if (isBackendConnected) {
+            try {
+              const res = await fetch('/api/verify-deposit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: currentUsername, reference: response.reference, amount: addAmt })
+              });
+              const data = await res.json();
+              if (res.ok && data.success) {
+                balance = Number(data.newBalance ?? balance);
+                updateBalanceDisplay();
+                closeWalletModal();
+                alert('Deposit Verified! Reference: ' + response.reference);
+                return;
+              }
+            } catch (e) {}
+          }
           balance += addAmt;
           updateBalanceDisplay();
           saveUserBalance();
@@ -1050,19 +995,12 @@
     }
 
     function toggleWithdrawDestinationFields() {
-      const destType = document.getElementById('withdrawDestinationType').value;
-      const anotherBankFields = document.getElementById('anotherBankFields');
-      const defaultBox = document.getElementById('defaultBankInfoBox');
-      if (destType === 'another_bank') {
-        anotherBankFields.style.display = 'block';
-        defaultBox.style.display = 'none';
-      } else {
-        anotherBankFields.style.display = 'none';
-        defaultBox.style.display = 'block';
-      }
+      const isOther = document.getElementById('withdrawDestinationType').value === 'another_bank';
+      document.getElementById('anotherBankFields').style.display = isOther ? 'block' : 'none';
+      document.getElementById('defaultBankInfoBox').style.display = isOther ? 'none' : 'block';
     }
 
-    function processWithdrawal() {
+    async function processWithdrawal() {
       const wAmt = parseFloat(document.getElementById('withdrawAmountInput').value) || 0;
       const destType = document.getElementById('withdrawDestinationType').value;
       if (wAmt <= 0) { alert("Please enter a valid withdrawal amount."); return; }
@@ -1070,7 +1008,6 @@
 
       let payoutDestinationDesc = "";
       if (destType === 'deposit_account') {
-        if (!userDepositProfile.accountNumber) { alert("No deposit account registered."); return; }
         payoutDestinationDesc = `${userDepositProfile.bankName} account (${userDepositProfile.accountNumber})`;
       } else {
         const targetBank = document.getElementById('newWithdrawBank').value;
@@ -1078,6 +1015,23 @@
         const targetName = document.getElementById('newWithdrawAccName').value.trim();
         if (!targetAcc || !targetName) { alert("Please fill in the new bank account details."); return; }
         payoutDestinationDesc = `${targetBank} - ${targetAcc} (${targetName})`;
+      }
+
+      if (isBackendConnected) {
+        try {
+          const res = await fetch('/api/withdraw', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: currentUsername, amount: wAmt, destination: payoutDestinationDesc })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) { alert(data.message || 'Withdrawal failed.'); return; }
+          balance = Number(data.newBalance ?? balance);
+          updateBalanceDisplay();
+          closeWalletModal();
+          alert(`Withdrawal request of ₦${wAmt.toLocaleString()} to your ${payoutDestinationDesc} has been submitted!`);
+          return;
+        } catch (e) {}
       }
 
       balance -= wAmt;
@@ -1095,18 +1049,24 @@
 
       if (gameState === 'IDLE' || document.getElementById('statusText').innerText.includes('NEXT ROUND') || document.getElementById('statusText').innerText.includes('WAITING') || document.getElementById('statusText').innerText.includes('STARTING')) {
         if (!isQueued && amt <= balance) {
-          balance -= amt; 
           if (id === 1) { nextRoundBet1 = true; bet1Amount = amt; }
           else { nextRoundBet2 = true; bet2Amount = amt; }
-          updateBalanceDisplay();
-          saveUserBalance();
+
+          if (socket) {
+            socket.emit('place_bet', { username: currentUsername, amount: amt, slotId: id });
+          } else {
+            balance -= amt;
+            updateBalanceDisplay();
+            saveUserBalance();
+          }
+
           const btn = document.getElementById(`mainBtn${id}`);
           btn.className = 'btn-action-giant btn-waiting-mode';
           btn.querySelector('span').innerText = 'Cancel';
           document.getElementById(`subBtn${id}`).innerText = 'Waiting for next round';
-        } else if (isQueued) {
+        } else if (isQueued && !socket) {
           balance += amt;
-          if (id === 1) { nextRoundBet1 = false; } else { nextRoundBet2 = false; }
+          if (id === 1) nextRoundBet1 = false; else nextRoundBet2 = false;
           updateBalanceDisplay();
           saveUserBalance();
           resetButtonUI(id);
@@ -1117,21 +1077,34 @@
     }
 
     function triggerCashOut(id) {
-      if (id === 1) { if (bet1CashedOut) return; bet1CashedOut = true; }
-      else { if (bet2CashedOut) return; bet2CashedOut = true; }
-      
-      let activeAmt = (id === 1) ? bet1Amount : bet2Amount;
+      if (id === 1) {
+        if (bet1CashedOut || bet1PendingCashOut) return;
+        bet1PendingCashOut = true;
+      } else {
+        if (bet2CashedOut || bet2PendingCashOut) return;
+        bet2PendingCashOut = true;
+      }
+
+      const activeAmt = (id === 1) ? bet1Amount : bet2Amount;
+      if (socket) {
+        socket.emit('cash_out', { username: currentUsername, amount: activeAmt, slotId: id });
+        return;
+      }
+
       const win = activeAmt * currentMultiplier;
-      balance += win; 
-      updateBalanceDisplay();
-      saveUserBalance();
+      finalizeCashOutUI(id, win);
+    }
+
+    function finalizeCashOutUI(id, win) {
+      if (id === 1) { bet1CashedOut = true; bet1PendingCashOut = false; }
+      else { bet2CashedOut = true; bet2PendingCashOut = false; }
+
       playSound('win');
-      
       const btn = document.getElementById(`mainBtn${id}`);
       btn.className = 'btn-action-giant';
       btn.style.background = '#27272a';
       btn.querySelector('span').innerText = 'WON';
-      document.getElementById(`subBtn${id}`).innerText = `${win.toFixed(2)} NGN`;
+      document.getElementById(`subBtn${id}`).innerText = `${Number(win).toFixed(2)} NGN`;
     }
 
     function setBtnCashoutMode(id) {
@@ -1159,14 +1132,43 @@
       document.getElementById('history').prepend(badge);
 
       setTimeout(() => {
-        if (gameState === 'FLYING_AWAY') {
-          forceResetToLobbyState();
-        }
+        if (gameState === 'FLYING_AWAY') forceResetToLobbyState();
       }, 2500);
     }
 
     function updateBalanceDisplay() {
       document.getElementById('balance').innerText = balance.toLocaleString('en-US', { minimumFractionDigits: 2 });
+    }
+
+    if (socket) {
+      socket.on('sync_state', (data) => {
+        if (data.gameState === 'RUNNING') onServerRoundStarted(data.crashPoint || data.currentMultiplier || 1.00);
+        else forceResetToLobbyState();
+      });
+      socket.on('round_idle', () => forceResetToLobbyState());
+      socket.on('round_started', (data) => onServerRoundStarted(data.crashPoint));
+      socket.on('multiplier_update', (data) => onServerMultiplierTick(data.currentMultiplier));
+      socket.on('round_crashed', (data) => {
+        crashMultiplier = Number(data.crashPoint || currentMultiplier);
+        triggerFlyAway();
+      });
+      socket.on('bet_placed_success', (data) => {
+        balance = Number(data.newBalance ?? balance);
+        updateBalanceDisplay();
+      });
+      socket.on('bet_error', (data) => {
+        const slotId = data.slotId;
+        if (slotId === 1) nextRoundBet1 = false;
+        if (slotId === 2) nextRoundBet2 = false;
+        if (slotId) resetButtonUI(slotId);
+        alert(data.message || 'Unable to place bet.');
+      });
+      socket.on('cashout_success', (data) => {
+        balance = Number(data.newBalance ?? balance);
+        updateBalanceDisplay();
+        const slotId = data.slotId || 1;
+        finalizeCashOutUI(slotId, Number(data.winnings || 0));
+      });
     }
   </script>
 </body>
