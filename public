@@ -6,8 +6,8 @@
   <title>SKYLINE</title>
   <!-- Paystack Inline Script -->
   <script src="https://js.paystack.co/v1/inline.js"></script>
-  <!-- Socket.io Client Script -->
- <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <!-- Socket.io Client Script (served automatically by your Node server) -->
+  <script src="/socket.io/socket.io.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { background-color: #0d0f12; color: #ffffff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
@@ -350,39 +350,9 @@
     // ==========================================
     // SOCKET.IO BACKEND CONNECTION
     // ==========================================
-    const socket = io('http://localhost:3000');
+    const socket = io();
 
-    socket.on('multiplier_update', (data) => {
-      currentMultiplier = data.currentMultiplier;
-      document.getElementById('multiplierText').innerText = currentMultiplier.toFixed(2) + 'x';
-      
-      if (bet1Active && !bet1CashedOut) {
-        document.getElementById(`subBtn1`).innerText = `${(bet1Amount * currentMultiplier).toFixed(2)} NGN`;
-      }
-      if (bet2Active && !bet2CashedOut) {
-        document.getElementById(`subBtn2`).innerText = `${(bet2Amount * currentMultiplier).toFixed(2)} NGN`;
-      }
-    });
-
-    socket.on('round_started', (data) => {
-      gameState = 'RUNNING';
-      crashMultiplier = data.crashPoint;
-      currentMultiplier = 1.00;
-      document.getElementById('statusText').innerText = '';
-      document.getElementById('multiplierText').style.color = '#ffffff';
-      
-      if (bet1Active) setBtnCashoutMode(1); else setBtnDisabledMode(1);
-      if (bet2Active) setBtnCashoutMode(2); else setBtnDisabledMode(2);
-    });
-
-    socket.on('round_crashed', (data) => {
-      crashMultiplier = data.crashPoint;
-      triggerFlyAway();
-    });
-
-    // ==========================================
-    // GAME & USER STATE
-    // ==========================================
+    let currentUsername = 'Player1';
     let balance = 2900.00;
     let soundEnabled = true;
     
@@ -394,21 +364,12 @@
     let gameState = 'IDLE'; 
     let currentMultiplier = 1.00;
     let crashMultiplier = 1.00;
-    let startTime, animId, flyAwayStartTime;
-    let lastX = 0, lastY = 0;
-    
-    let bet1Active = false;
-    let bet1Amount = 50;
-    let bet1CashedOut = false;
+    let animId;
 
-    let bet2Active = false;
-    let bet2Amount = 50;
-    let bet2CashedOut = false;
-
-    let breakDuration = 5000;
-    let nextRoundTimer = null;
-    let currentActivePlayers = 0;
-    let playerCountdownInterval = null;
+    const slots = {
+      1: { active: false, queued: false, amount: 50, cashedOut: false, pendingCashOut: false },
+      2: { active: false, queued: false, amount: 50, cashedOut: false, pendingCashOut: false }
+    };
 
     // Sound Synthesizer
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -460,7 +421,7 @@
     window.addEventListener('load', () => {
       let fill = document.getElementById('splashFill');
       let w = 0;
-      let interval = setInterval(() => {
+      const interval = setInterval(() => {
         w += 10;
         fill.style.width = w + '%';
         if (w >= 100) {
@@ -474,263 +435,281 @@
     });
 
     function switchAuthTab(mode) {
-      const tabLog = document.getElementById('tabLoginBtn');
-      const tabReg = document.getElementById('tabRegisterBtn');
-      const paneLog = document.getElementById('paneLogin');
-      const paneReg = document.getElementById('paneRegister');
+      document.getElementById('tabLoginBtn').classList.toggle('active', mode === 'login');
+      document.getElementById('tabRegisterBtn').classList.toggle('active', mode === 'register');
+      document.getElementById('paneLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('paneRegister').classList.toggle('active', mode === 'register');
+    }
 
-      if (mode === 'login') {
-        tabLog.classList.add('active');
-        tabReg.classList.remove('active');
-        paneLog.classList.add('active');
-        paneReg.classList.remove('active');
-      } else {
-        tabReg.classList.add('active');
-        tabLog.classList.remove('active');
-        paneReg.classList.add('active');
-        paneLog.classList.remove('active');
+    async function enterGameAsPlayer(mode) {
+      const isRegister = mode === 'register';
+      const payload = isRegister
+        ? {
+            username: document.getElementById('regUsernameInput').value.trim(),
+            email: document.getElementById('regEmailInput').value.trim(),
+            phone: document.getElementById('regPhoneInput').value.trim(),
+            password: document.getElementById('regPasswordInput').value.trim()
+          }
+        : {
+            username: document.getElementById('usernameInput').value.trim(),
+            password: document.getElementById('passwordInput').value.trim()
+          };
+
+      if (!payload.username || !payload.password || (isRegister && (!payload.email || !payload.phone))) {
+        alert("Please fill in all required fields.");
+        return;
+      }
+
+      try {
+        const res = await fetch(isRegister ? '/api/register' : '/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          alert(data.message || 'Authentication failed.');
+          return;
+        }
+        currentUsername = payload.username;
+        balance = Number(data.balance ?? balance);
+        updateBalanceDisplay();
+        document.getElementById('displayUsername').innerText = currentUsername;
+        document.getElementById('loginModal').style.display = 'none';
+        document.getElementById('appContainer').style.display = 'flex';
+        resizeCanvas();
+        renderBetsList();
+      } catch (err) {
+        alert('Could not reach server. Make sure your Node server is running.');
       }
     }
 
-    function enterGameAsPlayer(mode) {
-      let username = "";
-      if (mode === 'login') {
-        username = document.getElementById('usernameInput').value.trim();
-        const passVal = document.getElementById('passwordInput').value.trim();
-        if (!username || !passVal) { alert("Please enter both Username and Password."); return; }
-      } else {
-        username = document.getElementById('regUsernameInput').value.trim();
-        const email = document.getElementById('regEmailInput').value.trim();
-        const phone = document.getElementById('regPhoneInput').value.trim();
-        const pass = document.getElementById('regPasswordInput').value.trim();
-        if (!username || !email || !phone || !pass) { alert("Please fill in all registration fields."); return; }
-      }
+    socket.on('sync_state', (data) => {
+      gameState = data.gameState || 'IDLE';
+      currentMultiplier = Number(data.currentMultiplier || 1.00);
+      document.getElementById('multiplierText').innerText = currentMultiplier.toFixed(2) + 'x';
+      if (gameState === 'IDLE') resetGame();
+      else if (gameState === 'RUNNING') startCanvasLoop();
+    });
 
-      document.getElementById('displayUsername').innerText = username;
-      document.getElementById('loginModal').style.display = 'none';
-      document.getElementById('appContainer').style.display = 'flex';
-      resizeCanvas();
-      renderBetsList();
-    }
+    socket.on('round_idle', (data) => {
+      resetGame();
+      if (data && data.message) document.getElementById('statusText').innerText = data.message.toUpperCase();
+    });
+
+    socket.on('round_started', (data) => {
+      gameState = 'RUNNING';
+      crashMultiplier = Number(data.crashPoint || 1.00);
+      currentMultiplier = 1.00;
+      document.getElementById('statusText').innerText = '';
+      document.getElementById('multiplierText').style.color = '#ffffff';
+      [1, 2].forEach((id) => {
+        if (slots[id].queued) {
+          slots[id].active = true;
+          slots[id].queued = false;
+          slots[id].cashedOut = false;
+          slots[id].pendingCashOut = false;
+          setBtnCashoutMode(id);
+        } else {
+          setBtnDisabledMode(id);
+        }
+      });
+      startCanvasLoop();
+    });
+
+    socket.on('multiplier_update', (data) => {
+      currentMultiplier = Number(data.currentMultiplier || 1.00);
+      document.getElementById('multiplierText').innerText = currentMultiplier.toFixed(2) + 'x';
+      [1, 2].forEach((id) => {
+        const slot = slots[id];
+        if (slot.active && !slot.cashedOut) {
+          document.getElementById(`subBtn${id}`).innerText = `${(slot.amount * currentMultiplier).toFixed(2)} NGN`;
+          const autoX = parseFloat(document.getElementById(`autoCash${id}`).value);
+          if (!Number.isNaN(autoX) && autoX > 1.0 && currentMultiplier >= autoX) {
+            triggerCashOut(id);
+          }
+        }
+      });
+    });
+
+    socket.on('round_crashed', (data) => {
+      crashMultiplier = Number(data.crashPoint || currentMultiplier);
+      triggerFlyAway();
+    });
+
+    socket.on('bet_placed_success', (data) => {
+      balance = Number(data.newBalance ?? balance);
+      updateBalanceDisplay();
+    });
+
+    socket.on('bet_error', (data) => {
+      [1, 2].forEach((id) => {
+        if (slots[id].queued) {
+          slots[id].queued = false;
+          resetSlotButton(id);
+        }
+      });
+      alert(data.message || 'Could not place bet.');
+    });
+
+    socket.on('cashout_success', (data) => {
+      balance = Number(data.newBalance ?? balance);
+      updateBalanceDisplay();
+      playSound('win');
+      const win = Number(data.winnings || 0);
+      [1, 2].forEach((id) => {
+        const slot = slots[id];
+        if (slot.pendingCashOut) {
+          slot.pendingCashOut = false;
+          slot.cashedOut = true;
+          const btn = document.getElementById(`mainBtn${id}`);
+          btn.className = 'btn-action-giant';
+          btn.style.background = '#27272a';
+          btn.querySelector('span').innerText = 'WON';
+          document.getElementById(`subBtn${id}`).innerText = `${win.toFixed(2)} NGN`;
+        }
+      });
+    });
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
     function resizeCanvas() {
       canvas.width = canvas.parentElement.clientWidth;
       canvas.height = canvas.parentElement.clientHeight;
-      drawBackgroundRays();
+      drawBackgroundRays(gameState === 'FLYING_AWAY');
+    }
+
+    function startCanvasLoop() {
+      cancelAnimationFrame(animId);
+      const draw = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawBackgroundRays(gameState === 'FLYING_AWAY');
+        const progress = Math.min(1, Math.log10(Math.max(1, currentMultiplier)) / 2.2);
+        const x = 35 + (canvas.width - 75) * progress;
+        const y = canvas.height - 30 - (canvas.height - 70) * progress;
+        drawAirplane(x, y, gameState === 'FLYING_AWAY' ? '#ff2a5f' : '#38bdf8');
+        if (gameState === 'RUNNING') animId = requestAnimationFrame(draw);
+      };
+      animId = requestAnimationFrame(draw);
     }
 
     function adjustAmount(id, delta) {
       const input = document.getElementById(`betAmt${id}`);
-      let val = Math.max(50, (parseFloat(input.value) || 0) + delta);
+      const val = Math.max(50, (parseFloat(input.value) || 0) + delta);
       input.value = val;
-      let active = (id === 1) ? bet1Active : bet2Active;
-      if (!active) document.getElementById(`subBtn${id}`).innerText = `${val.toFixed(2)} NGN`;
+      if (!slots[id].active && !slots[id].queued) document.getElementById(`subBtn${id}`).innerText = `${val.toFixed(2)} NGN`;
     }
 
     function addPreset(id, val) {
       const input = document.getElementById(`betAmt${id}`);
-      let currentVal = parseFloat(input.value) || 0;
-      let newVal = currentVal + val;
+      const newVal = (parseFloat(input.value) || 0) + val;
       input.value = newVal;
-      let active = (id === 1) ? bet1Active : bet2Active;
-      if (!active) document.getElementById(`subBtn${id}`).innerText = `${newVal.toFixed(2)} NGN`;
+      if (!slots[id].active && !slots[id].queued) document.getElementById(`subBtn${id}`).innerText = `${newVal.toFixed(2)} NGN`;
     }
 
-    function openWalletModal() { 
-      document.getElementById('walletModal').style.display = 'flex'; 
-      switchWalletTab('deposit');
-      updateWalletUIStates();
-    }
-    
-    function closeWalletModal() { 
-      document.getElementById('walletModal').style.display = 'none'; 
-    }
-
-    function openFairModal() {
-      document.getElementById('fairModal').style.display = 'flex';
-    }
-
-    function closeFairModal() {
-      document.getElementById('fairModal').style.display = 'none';
-    }
+    function openWalletModal() { document.getElementById('walletModal').style.display = 'flex'; switchWalletTab('deposit'); updateWalletUIStates(); }
+    function closeWalletModal() { document.getElementById('walletModal').style.display = 'none'; }
+    function openFairModal() { document.getElementById('fairModal').style.display = 'flex'; }
+    function closeFairModal() { document.getElementById('fairModal').style.display = 'none'; }
 
     function switchWalletTab(tabName) {
-      const tabDep = document.getElementById('tabDepositBtn');
-      const tabWith = document.getElementById('tabWithdrawBtn');
-      const paneDep = document.getElementById('paneDeposit');
-      const paneWith = document.getElementById('paneWithdraw');
-
-      if (tabName === 'deposit') {
-        tabDep.classList.add('active');
-        tabWith.classList.remove('active');
-        paneDep.classList.add('active');
-        paneWith.classList.remove('active');
-      } else if (tabName === 'withdraw') {
-        tabWith.classList.add('active');
-        tabDep.classList.remove('active');
-        paneDep.classList.remove('active');
-        paneWith.classList.add('active');
-        updateWalletUIStates();
-      }
+      document.getElementById('tabDepositBtn').classList.toggle('active', tabName === 'deposit');
+      document.getElementById('tabWithdrawBtn').classList.toggle('active', tabName === 'withdraw');
+      document.getElementById('paneDeposit').classList.toggle('active', tabName === 'deposit');
+      document.getElementById('paneWithdraw').classList.toggle('active', tabName === 'withdraw');
+      if (tabName === 'withdraw') updateWalletUIStates();
     }
 
     function toggleDepositSourceFields() {
-      const sourceType = document.getElementById('depositSourceType').value;
-      const diffFields = document.getElementById('differentDepositFields');
-      const defaultBox = document.getElementById('defaultDepositBankBox');
-
-      if (sourceType === 'different_deposit_bank') {
-        diffFields.style.display = 'block';
-        defaultBox.style.display = 'none';
-      } else {
-        diffFields.style.display = 'none';
-        defaultBox.style.display = 'block';
-      }
+      const isDiff = document.getElementById('depositSourceType').value === 'different_deposit_bank';
+      document.getElementById('differentDepositFields').style.display = isDiff ? 'block' : 'none';
+      document.getElementById('defaultDepositBankBox').style.display = isDiff ? 'none' : 'block';
     }
 
     function updateWalletUIStates() {
-      const usualBoxText = document.getElementById('summaryUsualDepositBank');
-      if (userDepositProfile.accountNumber) {
-        usualBoxText.innerText = `${userDepositProfile.bankName} -${userDepositProfile.accountNumber}`;
-      }
-
+      const text = `${userDepositProfile.bankName} - ${userDepositProfile.accountNumber}`;
+      document.getElementById('summaryUsualDepositBank').innerText = text;
       const infoBox = document.getElementById('summaryDepositBankInfo');
-      if (userDepositProfile.accountNumber) {
-        infoBox.innerText = `${userDepositProfile.bankName} -${userDepositProfile.accountNumber}`;
-        infoBox.style.color = '#22c55e';
-      } else {
-        infoBox.innerText = "No deposit account registered yet. Select another bank.";
-        infoBox.style.color = '#f87171';
-      }
+      infoBox.innerText = text;
+      infoBox.style.color = '#22c55e';
     }
 
     function initiateRealDepositVerification() {
       const addAmt = parseFloat(document.getElementById('depositAmountInput').value) || 0;
-      const playerUsername = document.getElementById('displayUsername').innerText || "player@skyline.game";
-
-      if (addAmt <= 0) {
-        alert("Please enter a valid deposit amount.");
-        return;
-      }
-
-      let handler = PaystackPop.setup({
+      if (addAmt <= 0) return alert("Please enter a valid deposit amount.");
+      const handler = PaystackPop.setup({
         key: 'pk_test_d3678d70ea2ef0738517edd3ed13e844860ff3c8',
-        email: playerUsername + '@gmail.com',
+        email: `${currentUsername}@gmail.com`,
         amount: addAmt * 100,
         currency: 'NGN',
-        callback: function(response) {
-          balance += addAmt;
-          updateBalanceDisplay();
-          closeWalletModal();
-          alert('Deposit Successful! Reference: ' + response.reference);
+        callback: async (response) => {
+          try {
+            const res = await fetch('/api/verify-deposit', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ username: currentUsername, reference: response.reference, amount: addAmt })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+              balance = Number(data.newBalance ?? balance);
+              updateBalanceDisplay();
+              closeWalletModal();
+              alert('Deposit verified! Ref: ' + response.reference);
+            } else {
+              alert(data.message || 'Verification failed.');
+            }
+          } catch (e) {
+            alert('Error verifying deposit with server.');
+          }
         },
-        onClose: function() {
-          alert('Transaction was cancelled.');
-        }
+        onClose: () => alert('Transaction was cancelled.')
       });
       handler.openIframe();
     }
 
     function toggleWithdrawDestinationFields() {
-      const destType = document.getElementById('withdrawDestinationType').value;
-      const anotherBankFields = document.getElementById('anotherBankFields');
-      const defaultBox = document.getElementById('defaultBankInfoBox');
-
-      if (destType === 'another_bank') {
-        anotherBankFields.style.display = 'block';
-        defaultBox.style.display = 'none';
-      } else {
-        anotherBankFields.style.display = 'none';
-        defaultBox.style.display = 'block';
-      }
+      const isOther = document.getElementById('withdrawDestinationType').value === 'another_bank';
+      document.getElementById('anotherBankFields').style.display = isOther ? 'block' : 'none';
+      document.getElementById('defaultBankInfoBox').style.display = isOther ? 'none' : 'block';
     }
 
     function processWithdrawal() {
       const wAmt = parseFloat(document.getElementById('withdrawAmountInput').value) || 0;
-      const destType = document.getElementById('withdrawDestinationType').value;
-
-      if (wAmt <= 0) {
-        alert("Please enter a valid withdrawal amount.");
-        return;
-      }
-
-      if (wAmt > balance) {
-        alert("Insufficient balance for this withdrawal request.");
-        return;
-      }
-
-      let payoutDestinationDesc = "";
-      if (destType === 'deposit_account') {
-        if (!userDepositProfile.accountNumber) {
-          alert("No deposit account registered. Please use 'Withdraw to Another Bank'.");
-          return;
-        }
-        payoutDestinationDesc = `${userDepositProfile.bankName} account (${userDepositProfile.accountNumber})`;
-      } else {
-        const targetBank = document.getElementById('newWithdrawBank').value;
-        const targetAcc = document.getElementById('newWithdrawAccNum').value.trim();
-        const targetName = document.getElementById('newWithdrawAccName').value.trim();
-
-        if (!targetAcc || !targetName) {
-          alert("Please fill in the new bank account number and account name.");
-          return;
-        }
-        payoutDestinationDesc = `${targetBank} - ${targetAcc} (${targetName})`;
-      }
-
-      balance -= wAmt;
-      updateBalanceDisplay();
+      if (wAmt <= 0 || wAmt > balance) return alert("Invalid or insufficient balance.");
       closeWalletModal();
-      alert(`Withdrawal request of ₦${wAmt.toLocaleString()} to your${payoutDestinationDesc} has been submitted successfully!`);
+      alert("Connect a /api/withdraw route on server.js before sending real payouts.");
     }
 
     function handleBetAction(id) {
+      const slot = slots[id];
       const amt = parseFloat(document.getElementById(`betAmt${id}`).value) || 50;
-      let isBetActive = (id === 1) ? bet1Active : bet2Active;
-      let isCashedOut = (id === 1) ? bet1CashedOut : bet2CashedOut;
-
-      if (gameState === 'IDLE' || document.getElementById('statusText').innerText.includes('WAITING')) {
-        if (!isBetActive && amt <= balance) {
-          balance -= amt; 
-          if (id === 1) { bet1Active = true; bet1Amount = amt; bet1CashedOut = false; }
-          else { bet2Active = true; bet2Amount = amt; bet2CashedOut = false; }
-          
-          updateBalanceDisplay();
+      if (gameState === 'IDLE') {
+        if (!slot.queued && amt <= balance) {
+          slot.queued = true;
+          slot.amount = amt;
+          socket.emit('place_bet', { username: currentUsername, amount: amt });
           const btn = document.getElementById(`mainBtn${id}`);
           btn.className = 'btn-action-giant btn-waiting-mode';
-          btn.querySelector('span').innerText = 'Cancel';
-          document.getElementById(`subBtn${id}`).innerText = 'Waiting for next round';
+          btn.querySelector('span').innerText = 'Queued';
+          document.getElementById(`subBtn${id}`).innerText = 'Waiting for round';
         }
-      } else if (gameState === 'RUNNING' && isBetActive && !isCashedOut) {
+      } else if (gameState === 'RUNNING' && slot.active && !slot.cashedOut && !slot.pendingCashOut) {
         triggerCashOut(id);
       }
     }
 
     function triggerCashOut(id) {
-      if (id === 1) { if (bet1CashedOut) return; bet1CashedOut = true; }
-      else { if (bet2CashedOut) return; bet2CashedOut = true; }
-      
-      let activeAmt = (id === 1) ? bet1Amount : bet2Amount;
-      const win = activeAmt * currentMultiplier;
-      balance += win; 
-      updateBalanceDisplay();
-      playSound('win');
-      
-      const btn = document.getElementById(`mainBtn${id}`);
-      btn.className = 'btn-action-giant';
-      btn.style.background = '#27272a';
-      btn.querySelector('span').innerText = 'WON';
-      document.getElementById(`subBtn${id}`).innerText = `${win.toFixed(2)} NGN`;
+      const slot = slots[id];
+      if (slot.cashedOut || slot.pendingCashOut) return;
+      slot.pendingCashOut = true;
+      socket.emit('cash_out', { username: currentUsername, amount: slot.amount });
     }
 
     function setBtnCashoutMode(id) {
       const btn = document.getElementById(`mainBtn${id}`);
       btn.className = 'btn-action-giant btn-cashout-mode';
       btn.querySelector('span').innerText = 'CASH OUT';
-      let activeAmt = (id === 1) ? bet1Amount : bet2Amount;
-      document.getElementById(`subBtn${id}`).innerText = `${(activeAmt * currentMultiplier).toFixed(2)} NGN`;
+      document.getElementById(`subBtn${id}`).innerText = `${(slots[id].amount * currentMultiplier).toFixed(2)} NGN`;
     }
 
     function setBtnDisabledMode(id) {
@@ -739,6 +718,14 @@
       btn.style.background = '#27272a';
       btn.querySelector('span').innerText = 'IN GAME';
       document.getElementById(`subBtn${id}`).innerText = 'WAITING';
+    }
+
+    function resetSlotButton(id) {
+      const btn = document.getElementById(`mainBtn${id}`);
+      btn.className = 'btn-action-giant';
+      btn.style.background = '#22c55e';
+      btn.querySelector('span').innerText = 'Bet';
+      document.getElementById(`subBtn${id}`).innerText = `${(parseFloat(document.getElementById(`betAmt${id}`).value) || 50).toFixed(2)} NGN`;
     }
 
     function drawBackgroundRays(isRed = false) {
@@ -754,81 +741,58 @@
     function drawAirplane(x, y, color, angle = -0.25) {
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(angle); 
+      ctx.rotate(angle);
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(15, 0);
-      ctx.lineTo(-20, 8);
-      ctx.lineTo(-12, -3);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(15, 0); ctx.lineTo(-20, 8); ctx.lineTo(-12, -3);
+      ctx.closePath(); ctx.fill();
 
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(-2, 2);
-      ctx.lineTo(-10, 14);
-      ctx.lineTo(-14, 2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(-2, 2); ctx.lineTo(-10, 14); ctx.lineTo(-14, 2);
+      ctx.closePath(); ctx.fill();
       ctx.restore();
     }
 
     function triggerFlyAway() {
       gameState = 'FLYING_AWAY';
+      cancelAnimationFrame(animId);
       playSound('crash');
-
+      drawBackgroundRays(true);
       const statusEl = document.getElementById('statusText');
       statusEl.innerText = 'FLEW AWAY!';
       statusEl.style.color = '#ff2a5f';
       document.getElementById('multiplierText').style.color = '#ff2a5f';
-
       const badge = document.createElement('div');
-      let badgeClass = crashMultiplier >= 100 ? 'gold' : (crashMultiplier > 2 ? 'purple' : '');
-      badge.className = `badge ${badgeClass}`;
+      badge.className = `badge ${crashMultiplier >= 100 ? 'gold' : (crashMultiplier > 2 ? 'purple' : '')}`;
       badge.innerText = crashMultiplier.toFixed(2) + 'x';
       document.getElementById('history').prepend(badge);
-
-      setTimeout(resetGame, 3000);
     }
 
     function resetGame() {
-      gameState = 'IDLE'; 
-      bet1Active = false; 
-      bet2Active = false; 
+      gameState = 'IDLE';
+      slots[1].active = false; slots[1].cashedOut = false; slots[1].pendingCashOut = false;
+      slots[2].active = false; slots[2].cashedOut = false; slots[2].pendingCashOut = false;
       cancelAnimationFrame(animId);
-      
       document.getElementById('multiplierText').style.color = '#ffffff';
       document.getElementById('multiplierText').innerText = '1.00x';
+      document.getElementById('statusText').style.color = '#38bdf8';
       document.getElementById('statusText').innerText = 'WAITING FOR NEXT ROUND...';
-
-      const btn1 = document.getElementById('mainBtn1');
-      btn1.className = 'btn-action-giant'; btn1.style.background = '#22c55e';
-      btn1.querySelector('span').innerText = 'Bet';
-      document.getElementById('subBtn1').innerText = `${parseFloat(document.getElementById('betAmt1').value).toFixed(2)} NGN`;
-
-      const btn2 = document.getElementById('mainBtn2');
-      btn2.className = 'btn-action-giant'; btn2.style.background = '#22c55e';
-      btn2.querySelector('span').innerText = 'Bet';
-      document.getElementById('subBtn2').innerText = `${parseFloat(document.getElementById('betAmt2').value).toFixed(2)} NGN`;
-
+      resetSlotButton(1);
+      resetSlotButton(2);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawBackgroundRays(false);
     }
 
     function renderBetsList() {
       const list = document.getElementById('betsList');
-      list.innerHTML = ``;
+      list.innerHTML = '';
       let totalWin = 0;
-      mockPlayers.forEach(p => {
+      mockPlayers.forEach((p) => {
         if (p.cashed) totalWin += p.win;
         const row = document.createElement('div');
         row.className = 'bet-row';
-        row.innerHTML = `
-          <div class="player-name"><span>${p.avatar}</span> <span>${p.name}</span></div>
-          <div>${p.bet.toLocaleString('en-US', {minimumFractionDigits:2})}</div>
-          <div class="cashout-x">${p.cashed ? p.x.toFixed(2) + 'x' : ''}</div>
-          <div class="win-amt">${p.cashed ? p.win.toLocaleString('en-US', {maximumFractionDigits:2}) : ''}</div>
-        `;
+        row.innerHTML = `<div class="player-name"><span>${p.avatar}</span> <span>${p.name}</span></div><div>${p.bet.toLocaleString('en-US', {minimumFractionDigits:2})}</div><div class="cashout-x">${p.cashed ? p.x.toFixed(2) + 'x' : ''}</div><div class="win-amt">${p.cashed ? p.win.toLocaleString('en-US', {maximumFractionDigits:2}) : ''}</div>`;
         list.appendChild(row);
       });
       document.getElementById('totalWinAmount').innerText = totalWin.toLocaleString('en-US', {minimumFractionDigits: 2});
