@@ -543,12 +543,18 @@
     });
 
     socket.on('bet_error', (data) => {
-      [1, 2].forEach((id) => {
-        if (slots[id].queued) {
-          slots[id].queued = false;
-          resetSlotButton(id);
-        }
-      });
+      const slotId = data.slotId;
+      if (slotId && slots[slotId] && slots[slotId].queued) {
+        slots[slotId].queued = false;
+        resetSlotButton(slotId);
+      } else {
+        [1, 2].forEach((id) => {
+          if (slots[id].queued) {
+            slots[id].queued = false;
+            resetSlotButton(id);
+          }
+        });
+      }
       alert(data.message || 'Could not place bet.');
     });
 
@@ -557,18 +563,17 @@
       updateBalanceDisplay();
       playSound('win');
       const win = Number(data.winnings || 0);
-      [1, 2].forEach((id) => {
-        const slot = slots[id];
-        if (slot.pendingCashOut) {
-          slot.pendingCashOut = false;
-          slot.cashedOut = true;
-          const btn = document.getElementById(`mainBtn${id}`);
-          btn.className = 'btn-action-giant';
-          btn.style.background = '#27272a';
-          btn.querySelector('span').innerText = 'WON';
-          document.getElementById(`subBtn${id}`).innerText = `${win.toFixed(2)} NGN`;
-        }
-      });
+      const slotId = data.slotId || 1;
+      const slot = slots[slotId];
+      if (slot) {
+        slot.pendingCashOut = false;
+        slot.cashedOut = true;
+        const btn = document.getElementById(`mainBtn${slotId}`);
+        btn.className = 'btn-action-giant';
+        btn.style.background = '#27272a';
+        btn.querySelector('span').innerText = 'WON';
+        document.getElementById(`subBtn${slotId}`).innerText = `${win.toFixed(2)} NGN`;
+      }
     });
 
     const canvas = document.getElementById('gameCanvas');
@@ -673,11 +678,38 @@
       document.getElementById('defaultBankInfoBox').style.display = isOther ? 'none' : 'block';
     }
 
-    function processWithdrawal() {
+    async function processWithdrawal() {
       const wAmt = parseFloat(document.getElementById('withdrawAmountInput').value) || 0;
+      const destType = document.getElementById('withdrawDestinationType').value;
+
       if (wAmt <= 0 || wAmt > balance) return alert("Invalid or insufficient balance.");
-      closeWalletModal();
-      alert("Connect a /api/withdraw route on server.js before sending real payouts.");
+
+      let payoutDestinationDesc = "";
+      if (destType === 'deposit_account') {
+        payoutDestinationDesc = `${userDepositProfile.bankName} - ${userDepositProfile.accountNumber}`;
+      } else {
+        const targetBank = document.getElementById('newWithdrawBank').value;
+        const targetAcc = document.getElementById('newWithdrawAccNum').value.trim();
+        const targetName = document.getElementById('newWithdrawAccName').value.trim();
+        if (!targetAcc || !targetName) return alert("Please fill in the new bank account number and account name.");
+        payoutDestinationDesc = `${targetBank} - ${targetAcc} (${targetName})`;
+      }
+
+      try {
+        const res = await fetch('/api/withdraw', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: currentUsername, amount: wAmt, destination: payoutDestinationDesc })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) return alert(data.message || 'Withdrawal failed.');
+        balance = Number(data.newBalance ?? balance);
+        updateBalanceDisplay();
+        closeWalletModal();
+        alert(`Withdrawal request of ₦${wAmt.toLocaleString()} submitted!`);
+      } catch (e) {
+        alert('Could not reach server to process withdrawal.');
+      }
     }
 
     function handleBetAction(id) {
@@ -687,7 +719,7 @@
         if (!slot.queued && amt <= balance) {
           slot.queued = true;
           slot.amount = amt;
-          socket.emit('place_bet', { username: currentUsername, amount: amt });
+          socket.emit('place_bet', { username: currentUsername, amount: amt, slotId: id });
           const btn = document.getElementById(`mainBtn${id}`);
           btn.className = 'btn-action-giant btn-waiting-mode';
           btn.querySelector('span').innerText = 'Queued';
@@ -702,7 +734,7 @@
       const slot = slots[id];
       if (slot.cashedOut || slot.pendingCashOut) return;
       slot.pendingCashOut = true;
-      socket.emit('cash_out', { username: currentUsername, amount: slot.amount });
+      socket.emit('cash_out', { username: currentUsername, amount: slot.amount, slotId: id });
     }
 
     function setBtnCashoutMode(id) {
