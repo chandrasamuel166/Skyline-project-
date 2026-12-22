@@ -11,14 +11,16 @@ const io = new Server(server, {
     methods: ["GET", "POST"]
   }
 });
+
 const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY || 'sk_test_95d8892c1cd4784eed4fc4d8ebaecccaa4e57b88';
+const OWNER_PASSWORD = process.env.OWNER_PASSWORD || 'change-this-password';
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 const users = {
   "Player1": { password: "123456", balance: 2900.00, role: "player" },
-  "owner": { password: "change-this-password", balance: 5000000.00, role: "admin" }
+  "owner": { password: OWNER_PASSWORD, balance: 5000000.00, role: "admin" }
 };
 
 const MIN_DAILY_PROFIT_TARGET = 100000.00;
@@ -43,13 +45,8 @@ function recordBetIntoPool(amt) {
 }
 
 function calculateAllowedPayout(requestedWin) {
-  const profitToday = getNetProfitToday();
-  const surplusAboveTarget = Math.max(0, profitToday - MIN_DAILY_PROFIT_TARGET);
-  const safeMax = Math.min(
-    houseBankroll,
-    profitToday >= MIN_DAILY_PROFIT_TARGET ? houseBankroll : surplusAboveTarget
-  );
-  return Math.min(requestedWin, safeMax);
+  getNetProfitToday();
+  return Math.max(0, Math.min(requestedWin, houseBankroll));
 }
 
 function commitPayout(allowedWin) {
@@ -60,6 +57,26 @@ function commitPayout(allowedWin) {
 let gameState = 'IDLE';
 let currentMultiplier = 1.00;
 let crashPoint = 1.00;
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ ok: true, gameState, currentMultiplier });
+});
+
+app.get('/api/admin/stats', (req, res) => {
+  const adminUsername = req.query.adminUsername || req.headers['x-admin-user'];
+  const admin = users[adminUsername];
+  if (!admin || admin.role !== 'admin') {
+    return res.status(403).json({ success: false, message: 'Unauthorized: Admin access required' });
+  }
+  res.json({
+    success: true,
+    houseBankroll,
+    netProfitToday: getNetProfitToday(),
+    minDailyProfitTarget: MIN_DAILY_PROFIT_TARGET,
+    dailyStats,
+    userCount: Object.keys(users).length
+  });
+});
 
 app.post('/api/register', (req, res) => {
   const { username, password, email, phone } = req.body;
