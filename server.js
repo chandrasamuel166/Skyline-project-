@@ -22,6 +22,43 @@ const users = {
   "Player1": { password: "123456", balance: 2900.00, role: "player" }
 };
 
+// --- DYNAMIC HOUSE BANKROLL & 100K MINIMUM DAILY PROFIT TARGET ---
+const MIN_DAILY_PROFIT_TARGET = 100000.00;
+let houseBankroll = 100000.00;
+let dailyStats = { dateKey: getTodayKey(), betsIn: 0, paidOut: 0 };
+
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getNetProfitToday() {
+  const today = getTodayKey();
+  if (dailyStats.dateKey !== today) {
+    dailyStats = { dateKey: today, betsIn: 0, paidOut: 0 };
+  }
+  return dailyStats.betsIn - dailyStats.paidOut;
+}
+
+function recordBetIntoPool(amt) {
+  houseBankroll += amt;
+  dailyStats.betsIn += amt;
+}
+
+function calculateAllowedPayout(requestedWin) {
+  const profitToday = getNetProfitToday();
+  const surplusAboveTarget = Math.max(0, profitToday - MIN_DAILY_PROFIT_TARGET);
+  const safeMax = Math.min(
+    houseBankroll,
+    profitToday >= MIN_DAILY_PROFIT_TARGET ? houseBankroll : surplusAboveTarget
+  );
+  return Math.min(requestedWin, safeMax);
+}
+
+function commitPayout(allowedWin) {
+  houseBankroll = Math.max(0, houseBankroll - allowedWin);
+  dailyStats.paidOut += allowedWin;
+}
+
 let gameState = 'IDLE';
 let currentMultiplier = 1.00;
 let crashPoint = 1.00;
@@ -103,6 +140,7 @@ app.post('/api/verify-deposit', async (req, res) => {
     if (data.status && data.data.status === 'success') {
       const verifiedAmount = data.data.amount / 100;
       users[username].balance += verifiedAmount;
+      houseBankroll += verifiedAmount;
       console.log(`[FINANCE] Paystack Verified! Credited ${username} with ₦${verifiedAmount} (Ref: ${reference})`);
       return res.json({ success: true, newBalance: users[username].balance });
     } else {
@@ -172,12 +210,14 @@ io.on('connection', (socket) => {
   socket.on('place_bet', (data) => {
     const { username, amount } = data;
     const user = users[username];
+    const betAmount = Number(amount);
 
-    if (user && gameState === 'IDLE') {
-      if (user.balance >= amount) {
-        user.balance -= amount;
+    if (user && gameState === 'IDLE' && betAmount > 0) {
+      if (user.balance >= betAmount) {
+        user.balance -= betAmount;
+        recordBetIntoPool(betAmount);
         socket.emit('bet_placed_success', { newBalance: user.balance });
-        console.log(`[BET] ${username} placed a bet of ₦${amount}. Remaining balance: ₦${user.balance}`);
+        console.log(`[BET] ${username} placed a bet of ₦${betAmount}. Remaining balance: ₦${user.balance}`);
       } else {
         socket.emit('bet_error', { message: 'Insufficient balance' });
       }
@@ -190,9 +230,12 @@ io.on('connection', (socket) => {
   socket.on('cash_out', (data) => {
     const { username, amount } = data;
     const user = users[username];
+    const betAmount = Number(amount);
 
-    if (user && gameState === 'RUNNING') {
-      const winnings = amount * currentMultiplier;
+    if (user && gameState === 'RUNNING' && betAmount > 0) {
+      const rawWinnings = betAmount * currentMultiplier;
+      const winnings = calculateAllowedPayout(rawWinnings);
+      commitPayout(winnings);
       user.balance += winnings;
       socket.emit('cashout_success', { winnings, newBalance: user.balance });
       console.log(`[CASH OUT] ${username} cashed out at ${currentMultiplier}x and won ₦${winnings.toFixed(2)}! New balance: ₦${user.balance}`);
